@@ -499,7 +499,7 @@ function renderFeeds(){
     `<div class="cat">${esc(g)}</div>` + cats[g].map(s=>
       (FEEDS.some(f=>f.url===s.u) ? "" :
       `<div class="src-item"><div class="t"><b>${esc(s.t)}</b><small>${esc(s.u)}</small></div>
-       <button class="btn add" style="width:auto;padding:8px 14px;font-size:13px" data-add="${esc(s.u)}">＋</button></div>`)
+       <button class="btn add" style="width:auto;padding:8px 14px;font-size:13px" data-add="${esc(s.u)}" data-mgrp="${esc(g)}">＋</button></div>`)
     ).join("")
   ).join("");
 }
@@ -652,7 +652,7 @@ function importOPML(text){
 
 /* 事件绑定 */
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-grp],[data-act],[data-del],[data-add],[data-close],[data-tab]");
+  const t = e.target.closest("[data-grp],[data-view],[data-act],[data-del],[data-add],[data-close],[data-tab]");
   if(!t) return;
   if(t.dataset.grp){ curGrp = t.dataset.grp; renderChips(); renderList(); }
   else if(t.dataset.view){
@@ -669,7 +669,7 @@ document.addEventListener("click", async e=>{
     else { $("#pFeeds").classList.remove("show"); $("#pSettings").classList.remove("show"); }
   }
   else if(t.dataset.close){ t.closest(".panel").classList.remove("show"); }
-  else if(t.dataset.add){ await addFeed(t.dataset.add, "", t.closest(".cat")?t.closest(".cat").textContent:"默认"); renderFeeds(); }
+  else if(t.dataset.add){ await addFeed(t.dataset.add, "", t.dataset.mgrp || "默认"); renderFeeds(); }
   else if(t.dataset.del){
     const id = +t.dataset.del;
     if(!confirm("删除这个订阅源及其文章？")) return;
