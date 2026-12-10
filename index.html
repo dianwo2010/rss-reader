@@ -371,37 +371,31 @@ function parseFeed(text, baseUrl){
 /* ================= 翻译 ================= */
 const CJK = /[\u4e00-\u9fff]/;
 function isEn(t){ return /[A-Za-z]{3,}/.test(t||"") && !CJK.test(t||""); }
+async function translateOne(it){
+  const parts = [];
+  if(isEn(it.title)) parts.push("t");
+  if(it.summary && isEn(it.summary)) parts.push("s");
+  if(!parts.length) return true;
+  const q = [it.title.slice(0,180), it.summary ? it.summary.slice(0,180) : ""]
+    .filter((v,i)=> parts.includes(i===0?"t":"s"));
+  try{
+    const r = await fetch("https://api.mymemory.translated.net/get?q=" +
+      encodeURIComponent(q.join(" || ")) + "&langpair=en|zh-CN");
+    const d = await r.json();
+    if(d.responseStatus !== 200) throw new Error(d.responseDetails || "翻译失败");
+    const segs = d.responseData.translatedText.split("||").map(s=>s.trim());
+    let si = 0;
+    if(parts.includes("t")) it.zh = segs[si++] || "";
+    if(parts.includes("s")) it.s_zh = segs[si++] || "";
+    return true;
+  }catch(e){ return false; }
+}
 async function translateRows(rows){
-  const BATCH = 20;
   let ok = 0, fail = 0;
-  for(let i=0; i<rows.length; i+=BATCH){
-    const batch = rows.slice(i, i+BATCH);
-    const queries = batch.map(r=>{
-      const parts = [];
-      if(isEn(r.title)) parts.push(r.title.slice(0,180));
-      if(r.summary && isEn(r.summary)) parts.push(r.summary.slice(0,180));
-      return parts.join(" || ");
-    }).filter(Boolean);
-    if(!queries.length) continue;
-    try{
-      const r = await fetch("https://api.mymemory.translated.net/get?q=" +
-        encodeURIComponent(queries.join(" || ")) + "&langpair=en|zh-CN");
-      const d = await r.json();
-      if(d.responseStatus !== 200) throw new Error(d.responseDetails || "翻译失败");
-      let qi = 0;
-      for(const it of batch){
-        const parts = d.responseData.translatedText.split("||");
-        const t_zh = parts.shift().trim();
-        const s_zh = parts.join(" || ").trim();
-        const it2 = ITEMS.find(x=>x.id===it.id);
-        if(it2){
-          if(isEn(it2.title)) it2.zh = t_zh;
-          if(it2.summary && isEn(it2.summary)) it2.s_zh = s_zh;
-          ok++;
-        }
-      }
-    }catch(e){ fail += batch.length; }
-    await new Promise(r=>setTimeout(r, 1500));
+  for(const it of rows){
+    if(await translateOne(it)) ok++; else fail++;
+    if((ok+fail) % 10 === 0) setStatus(`翻译中 ${ok+fail}/${rows.length}…`);
+    await new Promise(r=>setTimeout(r, 1200));
   }
   save(); return {ok, fail};
 }
