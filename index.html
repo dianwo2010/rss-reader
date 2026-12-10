@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1420">
+<title>RSS 订阅</title>
+<style>
+:root{
+  --bg:#f2f5f9; --bg2:#e8edf4; --card:#fff; --ink:#1a2332; --ink2:#5a6778;
+  --ink3:#93a1b5; --line:#dde4ee; --accent:#0e7ad0; --accent2:#e8912d;
+  --ok:#1d9e5f; --danger:#d64545; --shadow:0 1px 4px rgba(20,35,60,.08);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d1117;--bg2:#141b26;--card:#171f2c;--ink:#e6ecf5;--ink2:#aab6c8;
+    --ink3:#6d7a8d;--line:#243040;--accent:#4da3ff;--accent2:#f0a24a;
+    --shadow:0 1px 4px rgba(0,0,0,.35)}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  padding-bottom:calc(58px + var(--safe-b));min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+/* 顶栏 */
+header{position:sticky;top:0;z-index:20;background:var(--card);
+  box-shadow:var(--shadow);padding:10px 14px 0}
+.hrow{display:flex;align-items:center;gap:10px}
+.hrow h1{font-size:17px;margin:0;flex:none;letter-spacing:.5px}
+.hrow h1 .dot{color:var(--accent2)}
+.search{flex:1;display:flex;align-items:center;background:var(--bg2);
+  border-radius:10px;padding:0 10px;height:36px}
+.search input{border:0;background:transparent;outline:0;flex:1;font-size:14px;color:var(--ink)}
+.icon-btn{border:0;background:var(--bg2);color:var(--ink);width:36px;height:36px;
+  border-radius:10px;font-size:17px;flex:none}
+.icon-btn:active{background:var(--line)}
+/* 分组 chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 8px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:6px 14px;border-radius:999px;background:var(--bg2);
+  color:var(--ink2);font-size:13px;border:1px solid transparent}
+.chip.on{background:var(--accent);color:#fff;font-weight:600}
+.views{display:flex;gap:6px;padding:0 14px 8px}
+.vbtn{flex:1;text-align:center;padding:7px 0;border-radius:9px;background:var(--bg2);
+  color:var(--ink2);font-size:12.5px}
+.vbtn.on{background:var(--accent2);color:#fff;font-weight:700}
+/* 卡片 */
+main{padding:4px 12px 24px}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);
+  margin-bottom:12px;overflow:hidden}
+.card .thumb{width:100%;max-height:190px;object-fit:cover;display:block;background:var(--bg2)}
+.card .body{padding:12px 14px 13px}
+.card .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--ink3)}
+.card .meta .src{background:var(--bg2);color:var(--ink2);padding:2px 8px;border-radius:6px;font-weight:600}
+.card .meta .grp{color:var(--accent2);font-weight:600}
+.card h3{margin:7px 0 4px;font-size:16px;line-height:1.45}
+.card h3 a{color:var(--ink)}
+.card .zh{font-weight:600}
+.card .en{color:var(--ink3);font-size:12.5px;margin-top:3px}
+.card .sum{color:var(--ink2);font-size:13.5px;margin-top:5px;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .acts{display:flex;gap:14px;margin-top:10px;color:var(--ink3);font-size:12.5px}
+.card .acts span{padding:4px 0}
+.card .acts .on{color:var(--accent2);font-weight:700}
+.unread .zh::before{content:"●";color:var(--accent);font-size:10px;margin-right:5px;vertical-align:2px}
+/* 底部 Tab */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
+  background:var(--card);box-shadow:0 -1px 8px rgba(0,0,0,.12);
+  padding-bottom:var(--safe-b)}
+nav.tabs a{flex:1;text-align:center;padding:8px 0 9px;color:var(--ink3);
+  font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs a .ic{font-size:19px;line-height:1}
+nav.tabs a.on{color:var(--accent);font-weight:700}
+/* 悬浮刷新 */
+#fab{position:fixed;right:16px;bottom:calc(66px + var(--safe-b));z-index:25;
+  width:50px;height:50px;border-radius:50%;border:0;background:var(--accent);
+  color:#fff;font-size:21px;box-shadow:0 4px 14px rgba(14,122,208,.4)}
+#fab:active{transform:scale(.92)}
+/* 弹层 */
+.panel{position:fixed;left:0;right:0;bottom:0;top:0;z-index:40;background:var(--bg);
+  transform:translateY(100%);transition:transform .25s;display:flex;flex-direction:column}
+.panel.show{transform:translateY(0)}
+.panel .phead{background:var(--card);padding:14px 16px;display:flex;
+  align-items:center;gap:12px;box-shadow:var(--shadow)}
+.panel .phead h2{font-size:17px;margin:0;flex:1}
+.panel .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
+.field{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.field label{display:block;font-size:12.5px;color:var(--ink3);margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);
+  background:var(--bg2);color:var(--ink);border-radius:9px;padding:10px 12px;
+  font-size:15px;outline:0}
+.field input:focus{border-color:var(--accent)}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-size:15px;font-weight:600;
+  background:var(--accent);color:#fff;width:100%}
+.btn.ghost{background:var(--bg2);color:var(--ink)}
+.btn:active{opacity:.75}
+.feed-row{display:flex;align-items:center;gap:10px;background:var(--card);
+  border-radius:12px;padding:11px 13px;margin-bottom:9px;box-shadow:var(--shadow)}
+.feed-row .t{flex:1;min-width:0}
+.feed-row .t b{display:block;font-size:14.5px}
+.feed-row .t small{color:var(--ink3);font-size:11.5px;display:block;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed-row .del{border:0;background:transparent;color:var(--danger);font-size:17px;padding:6px}
+.cat{margin:16px 0 8px;font-size:13px;color:var(--ink3);font-weight:700}
+.src-item{display:flex;align-items:center;gap:10px;background:var(--card);
+  border-radius:12px;padding:11px 13px;margin-bottom:9px;box-shadow:var(--shadow)}
+.src-item .t{flex:1;min-width:0}
+.src-item .t b{font-size:14px;display:block}
+.src-item .t small{color:var(--ink3);font-size:11.5px}
+.src-item .add{flex:none}
+.empty{text-align:center;color:var(--ink3);padding:48px 20px;font-size:14px}
+.empty .big{font-size:40px;margin-bottom:10px}
+.status{padding:10px 14px;color:var(--ink3);font-size:12.5px;display:none}
+.status.show{display:block}
+.ok{color:var(--ok)}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%) translateY(-80px);
+  background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;
+  font-size:13.5px;z-index:60;transition:transform .25s;max-width:86vw;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+.spin{display:inline-block;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (min-width:640px){
+  main{max-width:680px;margin:0 auto}
+  header .inner,.chips{max-width:680px;margin-left:auto;margin-right:auto}
+  header .inner{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <h1><span class="dot">●</span> RSS 订阅</h1>
+    <div class="search"><span>⌕</span><input id="q" placeholder="搜索标题 / 摘要…"></div>
+    <button class="icon-btn" id="btnFeeds" title="订阅源">▤</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="views" id="views"></div>
+</header>
+
+<div class="status" id="status"></div>
+<main id="list"></main>
+
+<button id="fab" title="刷新">↻</button>
+
+<nav class="tabs">
+  <a data-tab="articles" class="on"><span class="ic">☰</span>文章</a>
+  <a data-tab="feeds"><span class="ic">▤</span>订阅源</a>
+  <a data-tab="settings"><span class="ic">⚙</span>设置</a>
+</nav>
+
+<!-- 订阅源面板 -->
+<section class="panel" id="pFeeds">
+  <div class="phead"><h2>订阅源</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="scroll">
+    <div class="field">
+      <label>添加订阅（网站首页 / RSS 地址 / 普通网站）</label>
+      <div style="display:flex;gap:8px">
+        <input id="newUrl" placeholder="https://example.com/feed" style="flex:1">
+        <button class="btn" id="btnAdd" style="width:auto;padding:0 18px">添加</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="newTitle" placeholder="名称（可留空）" style="flex:1">
+        <select id="newGrp" style="width:120px"></select>
+      </div>
+      <div class="status" id="addStatus" style="margin-top:8px"></div>
+    </div>
+    <div class="cat" id="marketTitle">订阅市场（点 + 一键订阅）</div>
+    <div id="market"></div>
+    <div class="cat">我的订阅</div>
+    <div id="myFeeds"></div>
+    <div class="field">
+      <label>导入 / 导出</label>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="btnExport">导出 OPML</button>
+        <button class="btn ghost" id="btnImport">导入 OPML</button>
+        <input type="file" id="opmlFile" accept=".opml,.xml,.json" hidden>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 设置面板 -->
+<section class="panel" id="pSettings">
+  <div class="phead"><h2>设置</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="scroll">
+    <div class="field">
+      <label>刷新间隔（分钟）</label>
+      <select id="setInterval">
+        <option>15</option><option>30</option><option>60</option><option>120</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>翻译</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)">
+        <input type="checkbox" id="setTranslate" style="width:auto"> 英文自动翻译成中文
+      </label>
+      <div style="margin-top:8px">
+        <button class="btn ghost" id="btnTranslate">立即翻译未译文章</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>数据</label>
+      <div style="font-size:12.5px;color:var(--ink3)">订阅与文章缓存在本浏览器 localStorage，
+      换设备需重新订阅或导入导出。清空会删除全部本地数据。</div>
+      <button class="btn ghost" id="btnClear" style="margin-top:10px;color:var(--danger)">清空本地数据</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= 存储层 ================= */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem("rssw_" + k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("rssw_" + k, JSON.stringify(v)); }catch(e){ toast("本地存储已满，请清理旧文章"); } },
+  del(k){ localStorage.removeItem("rssw_" + k); }
+};
+let FEEDS = LS.get("feeds", []);       // [{url,title,grp,site}]
+let ITEMS = LS.get("items", []);       // [{id,fid,title,link,summary,image,author,ts,zh,fav,read}]
+let SETTINGS = Object.assign({ interval:30, translate:true }, LS.get("settings", {}));
+const VIEWS = LS.get("views", { unread:false, fav:false, day:false });
+
+function save(){ LS.set("feeds", FEEDS); LS.set("items", ITEMS); LS.set("settings", SETTINGS); LS.set("views", VIEWS); }
+
+/* ================= 预置目录 ================= */
+const CATALOG = [
+ ["科技资讯","https://sspai.com/feed","少数派"],
+ ["科技资讯","https://36kr.com/feed","36氪"],
+ ["科技资讯","https://www.ruanyifeng.com/blog/atom.xml","阮一峰的网络日志"],
+ ["科技资讯","https://hnrss.org/frontpage","Hacker News"],
+ ["科技资讯","https://www.solidot.org/index.rss","Solidot 奇客"],
+ ["苏俄装备航天","https://bmpd.livejournal.com/data/rss","bmpd 俄军事航空博客"],
+ ["苏俄装备航天","https://www.russianspaceweb.com/","RussianSpaceWeb 苏俄航天"],
+ ["苏俄装备航天","https://www.space.com/feeds/all","Space.com 航天资讯"],
+ ["苏俄装备航天","https://spacenews.com/feed/","SpaceNews 航天产业"],
+ ["苏俄装备航天","https://www.airandspaceforces.com/feed/","Air & Space Forces"],
+ ["苏俄装备航天","https://www.flightglobal.com/rss","FlightGlobal 航空资讯"],
+ ["苏俄装备航天","https://www.historynet.com/feed/","HistoryNet 军事历史"],
+ ["苏俄装备航天","https://www.defensenews.com/arc/outboundfeeds/rss/","Defense News"],
+ ["苏俄装备航天","https://www.universetoday.com/feed/","Universe Today"],
+ ["苏俄装备航天","https://theaviationist.com/feed/","The Aviationist 航空军事"],
+ ["摩托机车","https://www.bikeexif.com/feed/","BikeEXIF 摩托车文化"],
+ ["摩托机车","https://www.roadracingworld.com/rss/","Roadracing World"],
+ ["摩托机车","https://www.motorcycle.com/feed","Motorcycle.com"],
+ ["摩托机车","https://www.trains.com/rss/","Trains 铁路机车"],
+ ["摩托机车","https://www.railwaygazette.com/rss","Railway Gazette"],
+ ["摩托机车","https://www.superbiker.com/feed","Superbiker 法国超摩"],
+ ["机床机械","https://www.machineinsider.com/feed/","Machine Insider 机床"],
+ ["机床机械","https://www.ctemag.com/rss","Cutting Tool Engineering"],
+ ["机床机械","https://www.popularmechanics.com/rss/all.xml/","Popular Mechanics"],
+ ["机床机械","https://www.mechanicalengineeringblog.com/feed","机械工程博客"],
+ ["机床机械","https://hackaday.com/feed/","Hackaday 创客"],
+ ["武器装备","https://www.thefirearmblog.com/blog/feed/","The Firearm Blog"],
+ ["武器装备","https://www.recoilweb.com/feed","Recoil 武器评测"],
+ ["武器装备","https://www.firearmsindustrynews.com/feed","Firearms Industry News"],
+ ["武器装备","https://www.tactical-life.com/feed/","Tactical Life"],
+ ["武器装备","https://www.soldiersystems.net/feed/","Soldier Systems Daily"],
+ ["武器装备","https://www.gunsandammo.com/feed","Guns & Ammo"],
+ ["飞行器","https://planenews.com/feed/","Plane News"],
+ ["飞行器","https://www.flyingmag.com/feed/","FLYING Magazine"],
+ ["飞行器","https://dronedj.com/feed/","DroneDJ 无人机"],
+ ["飞行器","https://www.airlinegeeks.com/feed/","AirlineGeeks"],
+ ["导入备份","https://www.19fortyfive.com/feed/","19FortyFive"],
+ ["导入备份","https://www.theblackvault.org/feed/","The Black Vault"],
+ ["导入备份","https://oldmachinepress.com/feed/","Old Machine Press"],
+ ["导入备份","https://russiamil.wordpress.com/feed/","Russian Military Reform"],
+ ["导入备份","https://taskandpurpose.com/feed/","Task & Purpose"],
+ ["导入备份","https://www.armytimes.com/rss","Army Times"],
+ ["户外徒步","https://www.outdoorlife.com/feed/","Outdoor Life"],
+ ["户外徒步","https://www.modernhiker.com/feed","Modern Hiker"],
+ ["户外徒步","https://www.thetrek.co/feed","The Trek"],
+ ["户外徒步","http://www.8264.com/","8264 户外平台"],
+ ["户外徒步","https://www.backpacker.com/feed/","Backpacker 徒步杂志"],
+ ["户外徒步","https://www.backcountrygallery.com/feed","Backcountry Gallery"],
+ ["钓鱼路亚","https://www.saltwatersportsman.com/feed/","Salt Water Sportsman"],
+ ["钓鱼路亚","https://www.infisherman.com/feed","In-Fisherman 鲈钓杂志"],
+ ["钓鱼路亚","https://www.bassfan.com/feed","BassFan 鲈钓赛事"],
+ ["钓鱼路亚","http://www.diaoyu123.com/rss","钓鱼123 中文钓鱼门户"],
+ ["数码评测","https://liliputing.com/feed/","Liliputing 小本评测"],
+ ["数码评测","https://osxdaily.com/feed/","OS X Daily"],
+ ["数码评测","https://www.laptopmedia.com/feed/","LaptopMedia 笔记本评测"],
+ ["数码评测","https://droid-life.com/feed/","Droid Life 安卓"],
+ ["数码评测","https://www.servethehome.com/feed/","ServeTheHome 服务器"],
+ ["数码评测","https://www.techadvisor.com/rss","Tech Advisor"],
+ ["数码评测","https://9to5mac.com/feed/","9to5Mac"],
+ ["数码评测","https://9to5google.com/feed/","9to5Google"]
+];
+
+/* ================= 抓取（代理池轮换） ================= */
+const PROXIES = [
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://whateverorigin.org/get?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(u),
+  u => "https://thingproxy.freeboard.io/fetch/" + u,
+  u => "https://test.cors.workers.dev/?u=" + encodeURIComponent(u),
+  u => u // 直连（部分源本身允许跨域）
+];
+const proxyOK = LS.get("proxyOK", {}); // url -> 可用代理下标
+async function fetchFeed(url){
+  const order = [proxyOK[url], 0, 1, 2, 3, 4, 5].filter((v,i,a)=>v!==undefined && a.indexOf(v)===i);
+  let lastErr;
+  for(const pi of order){
+    const pu = PROXIES[pi](url);
+    try{
+      const r = await fetch(pu, {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const text = await r.text();
+      if(looksLikeFeed(text)){ proxyOK[url] = pi; save(); return text; }
+      throw new Error("不是 RSS/Atom");
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("抓取失败");
+}
+function looksLikeFeed(t){
+  return /<rss|<feed/i.test(t.slice(0, 600)) || /<channel>|<item>|<entry>/i.test(t.slice(0, 2000));
+}
+
+/* ================= 解析 ================= */
+function stripHtml(s){
+  const d = document.createElement("div"); d.innerHTML = s || "";
+  return (d.textContent || "").replace(/\s+/g, " ").trim();
+}
+function absUrl(u, base){
+  try{ return new URL(u, base).href; }catch(e){ return u; }
+}
+function parseFeed(text, baseUrl){
+  const doc = new DOMParser().parseFromString(text, "text/xml");
+  const out = { title:"", entries:[] };
+  const chan = doc.querySelector("channel, feed");
+  if(!chan) return out;
+  out.title = stripHtml((chan.querySelector("title")||{}).textContent || "");
+  const isAtom = !!doc.querySelector("feed");
+  doc.querySelectorAll(isAtom ? "entry" : "item").forEach(el=>{
+    const g = t => { const n = el.querySelector(t); return n ? stripHtml(n.textContent) : ""; };
+    let link = "";
+    if(isAtom){
+      const l = el.querySelector("link"); link = l ? (l.getAttribute("href")||"") : "";
+    }else{
+      link = g("link");
+    }
+    let img = "";
+    const enc = el.querySelector(isAtom ? "content" : "encoded");
+    if(enc){
+      const m = stripHtml(enc.textContent).match(/<img[^>]+src=["']([^"']+)/i);
+      if(m) img = absUrl(m[1], baseUrl);
+    }
+    if(!img){
+      const im = el.querySelector(isAtom ? "summary" : "description");
+      if(im){
+        const m = stripHtml(im.textContent).match(/<img[^>]+src=["']([^"']+)/i);
+        if(m) img = absUrl(m[1], baseUrl);
+      }
+    }
+    out.entries.push({
+      title: g("title") || "(无标题)",
+      link: absUrl(link || g("guid"), baseUrl),
+      summary: (g(isAtom ? "summary" : "description") || "").slice(0, 400),
+      image: img,
+      author: g(isAtom ? "name" : "creator") || "",
+      ts: Date.parse((g(isAtom ? "published" : "pubDate")) || "") || Date.now()
+    });
+  });
+  return out;
+}
+
+/* ================= 翻译 ================= */
+const CJK = /[\u4e00-\u9fff]/;
+function isEn(t){ return /[A-Za-z]{3,}/.test(t||"") && !CJK.test(t||""); }
+async function translateRows(rows){
+  const BATCH = 20;
+  let ok = 0, fail = 0;
+  for(let i=0; i<rows.length; i+=BATCH){
+    const batch = rows.slice(i, i+BATCH);
+    const queries = batch.map(r=>{
+      const parts = [];
+      if(isEn(r.title)) parts.push(r.title.slice(0,180));
+      if(r.summary && isEn(r.summary)) parts.push(r.summary.slice(0,180));
+      return parts.join(" || ");
+    }).filter(Boolean);
+    if(!queries.length) continue;
+    try{
+      const r = await fetch("https://api.mymemory.translated.net/get?q=" +
+        encodeURIComponent(queries.join(" || ")) + "&langpair=en|zh-CN");
+      const d = await r.json();
+      if(d.responseStatus !== 200) throw new Error(d.responseDetails || "翻译失败");
+      let qi = 0;
+      for(const it of batch){
+        const parts = d.responseData.translatedText.split("||");
+        const t_zh = parts.shift().trim();
+        const s_zh = parts.join(" || ").trim();
+        const it2 = ITEMS.find(x=>x.id===it.id);
+        if(it2){
+          if(isEn(it2.title)) it2.zh = t_zh;
+          if(it2.summary && isEn(it2.summary)) it2.s_zh = s_zh;
+          ok++;
+        }
+      }
+    }catch(e){ fail += batch.length; }
+    await new Promise(r=>setTimeout(r, 1500));
+  }
+  save(); return {ok, fail};
+}
+
+/* ================= 渲染 ================= */
+const $ = s => document.querySelector(s);
+let curGrp = "全部", curTab = "articles", busy = false;
+
+function groups(){ return ["全部", ...new Set(FEEDS.map(f=>f.grp))]; }
+function fmtTime(ts){
+  const d = new Date(ts), now = new Date();
+  const diff = (now - d) / 86400000;
+  if(diff < 1 && d.getDate()===now.getDate())
+    return d.toTimeString().slice(0,5);
+  if(diff < 7) return ["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];
+  return (d.getMonth()+1) + "月" + d.getDate() + "日";
+}
+function esc(s){ return (s||"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function renderChips(){
+  const counts = {};
+  FEEDS.forEach(f=>{
+    counts[f.grp] = (counts[f.grp]||0) + ITEMS.filter(i=>i.fid===f.id).length;
+  });
+  const total = ITEMS.length;
+  $("#chips").innerHTML =
+    `<button class="chip ${curGrp==="全部"?"on":""}" data-grp="全部">全部 · ${total}</button>` +
+    groups().filter(g=>g!=="全部").map(g=>
+      `<button class="chip ${curGrp===g?"on":""}" data-grp="${esc(g)}">${esc(g)} · ${counts[g]||0}</button>`
+    ).join("");
+  // 设置面板的分组下拉
+  $("#newGrp").innerHTML = ["全部", ...new Set(FEEDS.map(f=>f.grp))].map(g=>
+    `<option ${g===curGrp?"selected":""}>${esc(g)}</option>`).join("");
+  // 视图切换
+  const VDEF = [["all","全部"],["unread","未读"],["fav","收藏"],["day","今天"]];
+  $("#views").innerHTML = VDEF.map(([k,n])=>{
+    const on = (k==="all" && !VIEWS.unread && !VIEWS.fav && !VIEWS.day) ||
+               (k==="unread" && VIEWS.unread) || (k==="fav" && VIEWS.fav) || (k==="day" && VIEWS.day);
+    return `<button class="vbtn ${on?"on":""}" data-view="${k}">${n}</button>`;
+  }).join("");
+}
+function filtered(){
+  let list = ITEMS.slice();
+  if(curGrp !== "全部"){
+    const fids = FEEDS.filter(f=>f.grp===curGrp).map(f=>f.id);
+    list = list.filter(i=>fids.includes(i.fid));
+  }
+  if(VIEWS.unread) list = list.filter(i=>!i.read);
+  if(VIEWS.fav) list = list.filter(i=>i.fav);
+  if(VIEWS.day) list = list.filter(i=>Date.now()-i.ts < 86400000);
+  const q = $("#q").value.trim().toLowerCase();
+  if(q) list = list.filter(i=>
+    (i.title||"").toLowerCase().includes(q) ||
+    (i.zh||"").toLowerCase().includes(q) ||
+    (i.s_zh||"").toLowerCase().includes(q) ||
+    (i.summary||"").toLowerCase().includes(q));
+  list.sort((a,b)=>b.ts - a.ts);
+  return list;
+}
+function renderList(){
+  const list = filtered();
+  const el = $("#list");
+  if(!list.length){
+    el.innerHTML = `<div class="empty"><div class="big">📭</div>${
+      FEEDS.length ? "没有匹配的文章" : "还没有订阅源<br>点右上角 ▤ 或底部「订阅源」开始添加"}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(i=>{
+    const f = FEEDS.find(x=>x.id===i.fid) || {title:"?",grp:""};
+    return `<article class="card ${i.read?"":"unread"}" data-id="${i.id}">
+      ${i.image?`<img class="thumb" src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
+      <div class="body">
+        <div class="meta">
+          <span class="src">${esc(f.title)}</span>
+          <span class="grp">${esc(f.grp)}</span>
+          <span>${fmtTime(i.ts)}</span>
+        </div>
+        <h3><a href="${esc(i.link)}" target="_blank" rel="noopener">${i.zh?`<span class="zh">${esc(i.zh)}</span>`:`<span class="zh">${esc(i.title)}</span>`}</a></h3>
+        ${i.zh&&i.title?`<div class="en">${esc(i.title)}</div>`:""}
+        ${i.s_zh?`<div class="sum">${esc(i.s_zh)}</div>`:
+          (i.summary?`<div class="sum">${esc(i.summary)}</div>`:"")}
+        <div class="acts">
+          <span data-act="open">打开原文 ↗</span>
+          <span data-act="read" class="${i.read?"on":""}">${i.read?"已读":"标已读"}</span>
+          <span data-act="fav" class="${i.fav?"on":""}">${i.fav?"★ 已收藏":"☆ 收藏"}</span>
+        </div>
+      </div></article>`;
+  }).join("");
+}
+function renderFeeds(){
+  const subs = FEEDS.map(f=>
+    `<div class="feed-row">
+      <div class="t"><b>${esc(f.title)}</b><small>${esc(f.grp)} · ${ITEMS.filter(i=>i.fid===f.id).length} 篇 · ${esc(f.url)}</small></div>
+      <button class="del" data-del="${f.id}" title="删除">🗑</button>
+    </div>`).join("");
+  $("#myFeeds").innerHTML = subs || `<div class="empty">还没有订阅源</div>`;
+  const cats = {};
+  CATALOG.forEach(([g,u,t])=>{ (cats[g]=cats[g]||[]).push({u,t}); });
+  $("#marketTitle").style.display = CATALOG.length ? "" : "none";
+  $("#market").innerHTML = Object.keys(cats).map(g=>
+    `<div class="cat">${esc(g)}</div>` + cats[g].map(s=>
+      (FEEDS.some(f=>f.url===s.u) ? "" :
+      `<div class="src-item"><div class="t"><b>${esc(s.t)}</b><small>${esc(s.u)}</small></div>
+       <button class="btn add" style="width:auto;padding:8px 14px;font-size:13px" data-add="${esc(s.u)}">＋</button></div>`)
+    ).join("")
+  ).join("");
+}
+
+/* ================= 交互 ================= */
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
+function setStatus(msg, cls){ const s=$("#status");
+  s.innerHTML = msg; s.className = "status show" + (cls?" "+cls:""); }
+
+async function refreshFeed(f, count){
+  try{
+    const text = await fetchFeed(f.url);
+    const parsed = parseFeed(text, f.url);
+    let added = 0;
+    parsed.entries.slice(0, 30).forEach(e=>{
+      const id = f.id + ":" + e.link;
+      if(ITEMS.some(i=>i.id===id)) return;
+      ITEMS.unshift({id, fid:f.id, title:e.title, link:e.link, summary:e.summary,
+        image:e.image, author:e.author, ts:e.ts, zh:"", s_zh:"", fav:false, read:false});
+      added++;
+    });
+    f.total = (f.total||0) + added;
+    save(); renderChips(); renderFeeds();
+    if(count) setStatus(`「${esc(f.title)}」新增 ${added} 篇`, "ok");
+    return added;
+  }catch(e){
+    if(count) setStatus(`「${esc(f.title)}」抓取失败：${esc(e.message||e)}`);
+    return 0;
+  }
+}
+async function refreshAll(){
+  if(busy || !FEEDS.length) return;
+  busy = true; $("#fab").textContent = "↻";
+  setStatus(`正在刷新 0/${FEEDS.length}…`);
+  let n = 0, i = 0;
+  for(const f of FEEDS){
+    i++;
+    setStatus(`正在刷新 ${i}/${FEEDS.length}：${esc(f.title)}`);
+    await refreshFeed(f, false);
+    n++;
+    await new Promise(r=>setTimeout(r, 400));
+  }
+  setStatus(`刷新完成：共 ${FEEDS.length} 个源`, "ok");
+  busy = false; $("#fab").textContent = "↻";
+  LS.set("lastRefresh", Date.now());
+  renderList();
+  if(SETTINGS.translate) translatePending();
+}
+async function translatePending(){
+  const rows = ITEMS.filter(i=>isEn(i.title) || (i.summary && isEn(i.summary)));
+  if(!rows.length) return;
+  setStatus(`翻译中 0/${rows.length}…`);
+  const r = await translateRows(rows);
+  setStatus(`翻译完成：成功 ${r.ok}，失败 ${r.fail}`, "ok");
+  renderList();
+}
+
+/* 添加源 */
+async function addFeed(url, title, grp){
+  url = (url||"").trim();
+  if(!url) { toast("请填写网址"); return false; }
+  if(FEEDS.some(f=>f.url===url)){ toast("已经订阅过了"); return false; }
+  setStatus("正在抓取检测…");
+  try{
+    const text = await fetchFeed(url);
+    const parsed = parseFeed(text, url);
+    if(!parsed.entries.length) throw new Error("解析不到文章");
+    const fid = Date.now();
+    const f = {id:fid, url, title:title||parsed.title||url, grp:grp||"默认", site:url, total:0};
+    FEEDS.push(f); save();
+    await refreshFeed(f, false);
+    toast("订阅成功：" + f.title);
+    renderChips(); renderFeeds(); renderList();
+    return true;
+  }catch(e){
+    // 普通网站：尝试网页抓取
+    setStatus("不是 RSS，尝试网页抓取…");
+    try{
+      const text = await fetchFeed(url);
+      const entries = extractWeb(text, url);
+      if(!entries.length) throw new Error("页面里没找到文章");
+      const fid = Date.now();
+      const f = {id:fid, url, title:title||"网页订阅", grp:grp||"默认", site:url, total:0};
+      FEEDS.push(f); save();
+      entries.slice(0,25).forEach(e=>{
+        const id = fid + ":" + e.link;
+        if(ITEMS.some(i=>i.id===id)) return;
+        ITEMS.unshift({id, fid, title:e.title, link:e.link, summary:e.summary,
+          image:"", author:"", ts:Date.now(), zh:"", s_zh:"", fav:false, read:false});
+      });
+      save(); renderChips(); renderFeeds(); renderList();
+      toast("网页订阅成功：" + f.title + "（" + entries.length + " 篇）");
+      return true;
+    }catch(e2){
+      toast("添加失败：" + (e2.message||e2));
+      return false;
+    }
+  }
+}
+function extractWeb(html, baseUrl){
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const base = baseUrl.split("/").slice(0,3).join("/");
+  const seen = new Set(), out = [];
+  doc.querySelectorAll("a[href]").forEach(a=>{
+    let href = a.getAttribute("href") || "";
+    if(!href || /^(mailto:|javascript:|#)/i.test(href)) return;
+    try{ href = new URL(href, baseUrl).href; }catch(e){ return; }
+    if(!href.startsWith("http")) return;
+    const t = (a.textContent||"").trim();
+    if(t.length < 12 || t.length > 140) return;
+    if(seen.has(href)) return; seen.add(href);
+    out.push({title:t, link:href, summary:""});
+  });
+  return out.slice(0, 25);
+}
+
+/* OPML */
+function exportOPML(){
+  const lines = [`<opml version="2.0"><head><title>RSS 订阅导出</title></head><body>`];
+  const cats = {};
+  FEEDS.forEach(f=>{ (cats[f.grp]=cats[f.grp]||[]).push(f); });
+  Object.keys(cats).forEach(g=>{
+    lines.push(`<outline text="${esc(g)}" title="${esc(g)}">`);
+    cats[g].forEach(f=>lines.push(`<outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}"/>`));
+    lines.push("</outline>");
+  });
+  lines.push("</body></opml>");
+  const blob = new Blob([lines.join("\n")], {type:"text/xml"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "rss-export.opml";
+  a.click();
+}
+function importOPML(text){
+  const doc = new DOMParser().parseFromString(text, "text/xml");
+  let added = 0;
+  doc.querySelectorAll("outline[xmlUrl]").forEach(o=>{
+    const url = o.getAttribute("xmlUrl");
+    const title = o.getAttribute("title") || o.getAttribute("text") || url;
+    const grp = o.parentNode && o.parentNode.getAttribute ? (o.parentNode.getAttribute("text")||"导入") : "导入";
+    if(FEEDS.some(f=>f.url===url)) return;
+    FEEDS.push({id:Date.now()+added, url, title, grp, site:url, total:0});
+    added++;
+  });
+  if(added){ save(); renderChips(); renderFeeds(); toast(`导入 ${added} 个源，正在抓取…`);
+    FEEDS.slice(-added).forEach(f=>refreshFeed(f,false)); }
+  else toast("没有新源（可能都已订阅）");
+}
+
+/* 事件绑定 */
+document.addEventListener("click", async e=>{
+  const t = e.target.closest("[data-grp],[data-act],[data-del],[data-add],[data-close],[data-tab]");
+  if(!t) return;
+  if(t.dataset.grp){ curGrp = t.dataset.grp; renderChips(); renderList(); }
+  else if(t.dataset.view){
+    VIEWS.unread = t.dataset.view==="unread";
+    VIEWS.fav = t.dataset.view==="fav";
+    VIEWS.day = t.dataset.view==="day";
+    save(); renderChips(); renderList();
+  }
+  else if(t.dataset.tab){
+    curTab = t.dataset.tab;
+    document.querySelectorAll("nav.tabs a").forEach(a=>a.classList.toggle("on", a.dataset.tab===curTab));
+    if(curTab==="feeds"){ renderFeeds(); $("#pFeeds").classList.add("show"); }
+    else if(curTab==="settings"){ openSettings(); $("#pSettings").classList.add("show"); }
+    else { $("#pFeeds").classList.remove("show"); $("#pSettings").classList.remove("show"); }
+  }
+  else if(t.dataset.close){ t.closest(".panel").classList.remove("show"); }
+  else if(t.dataset.add){ await addFeed(t.dataset.add, "", t.closest(".cat")?t.closest(".cat").textContent:"默认"); renderFeeds(); }
+  else if(t.dataset.del){
+    const id = +t.dataset.del;
+    if(!confirm("删除这个订阅源及其文章？")) return;
+    FEEDS = FEEDS.filter(f=>f.id!==id);
+    ITEMS = ITEMS.filter(i=>i.fid!==id);
+    save(); renderChips(); renderFeeds(); renderList();
+  }
+  else if(t.dataset.act){
+    const card = t.closest(".card");
+    const it = ITEMS.find(i=>i.id===card.dataset.id);
+    if(!it) return;
+    if(t.dataset.act==="read"){ it.read = !it.read; }
+    if(t.dataset.act==="fav"){ it.fav = !it.fav; }
+    save(); renderList();
+  }
+});
+$("#fab").addEventListener("click", refreshAll);
+$("#btnFeeds").addEventListener("click", ()=>{ renderFeeds(); $("#pFeeds").classList.add("show"); });
+$("#btnAdd").addEventListener("click", async ()=>{
+  const url = $("#newUrl").value.trim(); if(!url) return;
+  const ok = await addFeed(url, $("#newTitle").value.trim(), $("#newGrp").value);
+  if(ok){ $("#newUrl").value=""; $("#newTitle").value=""; $("#addStatus").className="status"; }
+});
+$("#btnExport").addEventListener("click", exportOPML);
+$("#btnImport").addEventListener("click", ()=>$("#opmlFile").click());
+$("#opmlFile").addEventListener("change", e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{ try{ importOPML(r.result); }catch(err){ toast("导入失败：文件格式不对"); } };
+  r.readAsText(f);
+});
+function openSettings(){
+  $("#setInterval").value = SETTINGS.interval;
+  $("#setTranslate").checked = !!SETTINGS.translate;
+}
+$("#setInterval").addEventListener("change", ()=>{ SETTINGS.interval = +$("#setInterval").value; save(); });
+$("#setTranslate").addEventListener("change", ()=>{ SETTINGS.translate = $("#setTranslate").checked; save(); });
+$("#btnTranslate").addEventListener("click", translatePending);
+$("#btnClear").addEventListener("click", ()=>{
+  if(!confirm("清空全部订阅和文章缓存？此操作不可恢复。")) return;
+  FEEDS = []; ITEMS = []; LS.del("feeds"); LS.del("items");
+  save(); renderChips(); renderFeeds(); renderList(); toast("已清空");
+});
+$("#q").addEventListener("input", ()=>{ clearTimeout($("#q")._t); $("#q")._t=setTimeout(renderList, 250); });
+
+/* ================= 启动 ================= */
+(async function init(){
+  renderChips(); renderFeeds(); renderList();
+  // 首次使用：订阅市场提示
+  if(!FEEDS.length){
+    setStatus("首次使用：从「订阅源」面板点 ＋ 一键订阅，或粘贴网址添加");
+  }
+  // 增量刷新：超过间隔就后台静默刷新
+  const last = LS.get("lastRefresh", 0);
+  if(FEEDS.length && Date.now() - last > SETTINGS.interval*60000){
+    refreshAll();
+  }
+  setInterval(()=>{
+    if(FEEDS.length && !busy && Date.now() - LS.get("lastRefresh",0) > SETTINGS.interval*60000){
+      refreshAll();
+    }
+  }, 60000);
+})();
+</script>
+</body>
+</html>
