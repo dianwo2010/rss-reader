@@ -132,7 +132,7 @@ nav.tabs a.on{color:var(--accent);font-weight:700}
 
 <header>
   <div class="hrow">
-    <h1><span class="dot">●</span> RSS 订阅 <small style="font-size:10px;color:var(--ink3);font-weight:400">v3</small></h1>
+    <h1><span class="dot">●</span> RSS 订阅 <small style="font-size:10px;color:var(--ink3);font-weight:400">v4</small></h1>
     <div class="search"><span>⌕</span><input id="q" placeholder="搜索标题 / 摘要…"></div>
     <button class="icon-btn" id="btnFeeds" title="订阅源">▤</button>
   </div>
@@ -153,7 +153,7 @@ nav.tabs a.on{color:var(--accent);font-weight:700}
 
 <!-- 订阅源面板 -->
 <section class="panel" id="pFeeds">
-  <div class="phead"><h2>订阅源</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="phead"><h2>订阅源</h2><button class="icon-btn" data-close="1">✕</button></div>
   <div class="scroll">
     <div class="field">
       <label>添加订阅（网站首页 / RSS 地址 / 普通网站）</label>
@@ -184,7 +184,7 @@ nav.tabs a.on{color:var(--accent);font-weight:700}
 
 <!-- 设置面板 -->
 <section class="panel" id="pSettings">
-  <div class="phead"><h2>设置</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="phead"><h2>设置</h2><button class="icon-btn" data-close="1">✕</button></div>
   <div class="scroll">
     <div class="field">
       <label>刷新间隔（分钟）</label>
@@ -307,7 +307,10 @@ async function fetchFeed(url){
   for(const pi of order){
     const pu = PROXIES[pi](url);
     try{
-      const r = await fetch(pu, {cache:"no-store"});
+      const ctrl = new AbortController();
+      const to = setTimeout(()=>ctrl.abort(), 12000);
+      const r = await fetch(pu, {cache:"no-store", signal:ctrl.signal});
+      clearTimeout(to);
       if(!r.ok) throw new Error("HTTP " + r.status);
       const text = await r.text();
       if(looksLikeFeed(text)){ proxyOK[url] = pi; save(); return text; }
@@ -315,6 +318,10 @@ async function fetchFeed(url){
     }catch(e){ lastErr = e; }
   }
   throw lastErr || new Error("抓取失败");
+}
+function panelStatus(msg, cls){
+  const s = $("#addStatus");
+  if(s){ s.innerHTML = msg; s.className = "status show" + (cls?" "+cls:""); }
 }
 function looksLikeFeed(t){
   return /<rss|<feed/i.test(t.slice(0, 600)) || /<channel>|<item>|<entry>/i.test(t.slice(0, 2000));
@@ -563,7 +570,7 @@ async function addFeed(url, title, grp){
   url = (url||"").trim();
   if(!url) { toast("请填写网址"); return false; }
   if(FEEDS.some(f=>f.url===url)){ toast("已经订阅过了"); return false; }
-  setStatus("正在抓取检测…");
+  panelStatus("正在抓取检测…");
   try{
     const text = await fetchFeed(url);
     const parsed = parseFeed(text, url);
@@ -572,12 +579,13 @@ async function addFeed(url, title, grp){
     const f = {id:fid, url, title:title||parsed.title||url, grp:grp||"默认", site:url, total:0};
     FEEDS.push(f); save();
     await refreshFeed(f, false);
+    panelStatus("");
     toast("订阅成功：" + f.title);
     renderChips(); renderFeeds(); renderList();
     return true;
   }catch(e){
     // 普通网站：尝试网页抓取
-    setStatus("不是 RSS，尝试网页抓取…");
+    panelStatus("不是 RSS，尝试网页抓取…");
     try{
       const text = await fetchFeed(url);
       const entries = extractWeb(text, url);
@@ -595,6 +603,7 @@ async function addFeed(url, title, grp){
       toast("网页订阅成功：" + f.title + "（" + entries.length + " 篇）");
       return true;
     }catch(e2){
+      panelStatus("添加失败：" + (e2.message||e2));
       toast("添加失败：" + (e2.message||e2));
       return false;
     }
